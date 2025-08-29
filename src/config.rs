@@ -104,7 +104,7 @@ fn config(
         });
         if ui.button("reset").clicked() {
             commands.remove_resource::<Sim>();
-            commands.remove_resource::<Profile>();
+            commands.remove_resource::<bsky::Profile>();
             commands.remove_resource::<Network>();
             commands.remove_resource::<Lines>();
             for ent in &users {

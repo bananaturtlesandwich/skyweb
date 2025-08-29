@@ -12,6 +12,7 @@ use compat::*;
 mod camera;
 mod config;
 mod connect;
+mod github;
 
 fn main() -> AppExit {
     bevy::app::App::new()
@@ -57,13 +58,32 @@ fn main() -> AppExit {
         .run()
 }
 
-static CLIENT: std::sync::LazyLock<
+static BSKY: std::sync::LazyLock<
     atrium_api::client::AtpServiceClient<atrium_xrpc_client::reqwest::ReqwestClient>,
 > = std::sync::LazyLock::new(|| {
     atrium_api::client::AtpServiceClient::new(atrium_xrpc_client::reqwest::ReqwestClient::new(
         "https://public.api.bsky.app",
     ))
 });
+
+static GITHUB: std::sync::LazyLock<octocrab::Octocrab> =
+    std::sync::LazyLock::new(|| octocrab::Octocrab::builder().build().unwrap());
+
+#[derive(Default, PartialEq)]
+enum Platform {
+    #[default]
+    BSky,
+    Github,
+}
+
+impl AsRef<str> for Platform {
+    fn as_ref(&self) -> &str {
+        match self {
+            Platform::BSky => "bsky",
+            Platform::Github => "github",
+        }
+    }
+}
 
 #[derive(Resource, Reflect)]
 struct Config {
@@ -103,13 +123,6 @@ struct Sim {
     links: Vec<(usize, usize)>,
 }
 
-#[derive(Resource, Deref)]
-struct Profile {
-    actor: atrium_api::types::string::AtIdentifier,
-    #[deref]
-    profile: atrium_api::app::bsky::actor::defs::ProfileViewDetailedData,
-}
-
 #[derive(Component)]
 struct User {
     handle: String,
@@ -128,6 +141,6 @@ struct Network {
 enum Game {
     #[default]
     Ask,
-    Get,
+    Get(Platform),
     Connect,
 }

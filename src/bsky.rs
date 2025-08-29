@@ -6,15 +6,19 @@ pub struct Stuff;
 
 impl Plugin for Stuff {
     fn build(&self, app: &mut App) {
-        app.add_systems(OnEnter(Game::Get), spawn).add_systems(
-            Update,
-            (
-                get.run_if(in_state(Game::Get)),
-                connect.run_if(in_state(Game::Connect)),
-            ),
-        );
+        app.add_systems(OnEnter(Game::Get(Platform::BSky)), spawn)
+            .add_systems(
+                Update,
+                (
+                    get.run_if(in_state(Game::Get(Platform::BSky))),
+                    connect.run_if(in_state(Game::Connect)),
+                ),
+            );
     }
 }
+
+#[derive(Resource, Deref)]
+pub struct Profile(pub atrium_api::app::bsky::actor::defs::ProfileViewDetailedData);
 
 static LIMIT: std::sync::OnceLock<Option<atrium_api::types::LimitedNonZeroU8<100>>> =
     std::sync::OnceLock::new();
@@ -36,12 +40,12 @@ struct You(Follow);
 fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, profile: Res<Profile>) {
     commands.insert_resource(Orb(meshes.add(Circle::new(6.0))));
     commands.init_resource::<Network>();
-    let actor = profile.actor.clone();
+    let actor: atrium_api::types::string::AtIdentifier = profile.handle.parse().unwrap();
     commands.insert_resource(You(Follow {
         actor: actor.clone(),
         cursor: None,
         task: bevy::tasks::IoTaskPool::get().spawn(Compat::new(
-            CLIENT.service.app.bsky.graph.get_follows(
+            BSKY.service.app.bsky.graph.get_follows(
                 get_follows::ParametersData {
                     actor: actor.clone(),
                     cursor: None,
@@ -86,7 +90,7 @@ fn get(
                                 actor: actor.clone(),
                                 cursor: None,
                                 task: pool.spawn(Compat::new(
-                                    CLIENT.service.app.bsky.graph.get_follows(
+                                    BSKY.service.app.bsky.graph.get_follows(
                                         get_follows::ParametersData {
                                             actor,
                                             cursor: None,
@@ -113,7 +117,7 @@ fn get(
                 you.cursor = data.cursor;
                 // duplicated code :/
                 you.task = bevy::tasks::IoTaskPool::get().spawn(Compat::new(
-                    CLIENT.service.app.bsky.graph.get_follows(
+                    BSKY.service.app.bsky.graph.get_follows(
                         get_follows::ParametersData {
                             actor: you.actor.clone(),
                             cursor: you.cursor.clone(),
@@ -129,7 +133,7 @@ fn get(
         Some(Err(_)) => {
             // duplicated code :/
             you.task = bevy::tasks::IoTaskPool::get().spawn(Compat::new(
-                CLIENT.service.app.bsky.graph.get_follows(
+                BSKY.service.app.bsky.graph.get_follows(
                     get_follows::ParametersData {
                         actor: you.actor.clone(),
                         cursor: you.cursor.clone(),
@@ -184,7 +188,7 @@ fn connect(
                     follow.cursor = data.cursor;
                     // duplicated code :/
                     follow.task = bevy::tasks::IoTaskPool::get().spawn(Compat::new(
-                        CLIENT.service.app.bsky.graph.get_follows(
+                        BSKY.service.app.bsky.graph.get_follows(
                             get_follows::ParametersData {
                                 actor: follow.actor.clone(),
                                 cursor: follow.cursor.clone(),
@@ -210,7 +214,7 @@ fn connect(
             Some(Err(_)) => {
                 // duplicated code :/
                 follow.task = bevy::tasks::IoTaskPool::get().spawn(Compat::new(
-                    CLIENT.service.app.bsky.graph.get_follows(
+                    BSKY.service.app.bsky.graph.get_follows(
                         get_follows::ParametersData {
                             actor: follow.actor.clone(),
                             cursor: follow.cursor.clone(),
